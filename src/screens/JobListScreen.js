@@ -61,7 +61,14 @@ export default function JobListScreen({ navigation }) {
         keyExtractor={(j) => j.id}
         renderItem={renderItem}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 96 }]}
+        contentContainerStyle={[
+          styles.list,
+          {
+            paddingBottom: insets.bottom + 96,
+            paddingLeft: 16 + insets.left,
+            paddingRight: 16 + insets.right,
+          },
+        ]}
         ListHeaderComponent={
           <View style={styles.header}>
             <View style={styles.stats}>
@@ -110,7 +117,10 @@ export default function JobListScreen({ navigation }) {
         accessibilityRole="button"
         accessibilityLabel="Add job"
         onPress={() => navigation.navigate('JobForm')}
-        style={[styles.fab, { backgroundColor: theme.primary, bottom: insets.bottom + 20 }]}
+        style={[
+          styles.fab,
+          { backgroundColor: theme.primary, bottom: insets.bottom + 20, right: 20 + insets.right },
+        ]}
       >
         <Text style={[styles.fabText, { color: theme.onPrimary }]}>+</Text>
       </Pressable>
@@ -121,7 +131,7 @@ export default function JobListScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  list: { paddingHorizontal: 16 },
+  list: {},
   header: { paddingTop: 12, paddingBottom: 12, gap: 12 },
   stats: { flexDirection: 'row', gap: 10 },
   stat: { flex: 1, borderWidth: 1, borderRadius: 12, paddingVertical: 12, alignItems: 'center' },

@@ -1,14 +1,16 @@
-# Job Tracker (React Native + Expo, plain JavaScript)
+# Job Tracker (React Native + Expo SDK 58, plain JavaScript)
 
 Track job applications offline: add, edit, delete, search, filter by status, and see quick stats.
 
 ## Run
+Requires Node 20+ (22 recommended).
 ```bash
-npm install
-npx expo install --fix   # aligns native package versions with your Expo SDK
+npm run setup     # installs deps and lets Expo pick the exact SDK 58 versions
 npx expo start
 ```
-Scan the QR code with Expo Go, or press `a` / `i` for an emulator.
+Expo Go for SDK 58 may not be in the app stores yet. If it isn't, use a development build
+(`npx expo run:android` / `npx expo run:ios`) or `eas go`, or follow https://expo.dev/go.
+Run `npm run doctor` to check dependency versions.
 
 ## Test
 ```bash

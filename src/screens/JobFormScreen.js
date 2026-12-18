@@ -12,6 +12,7 @@ import {
   StyleSheet,
   useColorScheme,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useJobs } from '../store/JobsContext';
 import StatusFilter from '../components/StatusFilter';
 import { getTheme } from '../theme';
@@ -30,6 +31,7 @@ const EMPTY = {
 
 export default function JobFormScreen({ navigation, route }) {
   const theme = getTheme(useColorScheme());
+  const insets = useSafeAreaInsets();
   const { jobs, addJob, updateJob, deleteJob } = useJobs();
   const jobId = route.params?.jobId;
   const existing = jobId ? jobs.find((j) => j.id === jobId) : null;
@@ -126,7 +128,13 @@ export default function JobFormScreen({ navigation, route }) {
       style={{ flex: 1, backgroundColor: theme.bg }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingLeft: 16 + insets.left, paddingRight: 16 + insets.right },
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
         {field('company', 'Company *', { placeholder: 'e.g. Acme Inc.' })}
         {field('title', 'Job title *', { placeholder: 'e.g. Frontend Developer' })}
 
@@ -180,7 +188,7 @@ export default function JobFormScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, paddingBottom: 48 },
+  content: { paddingTop: 16, paddingBottom: 48 },
   field: { marginBottom: 16 },
   label: { fontSize: 13, fontWeight: '600', marginBottom: 6 },
   input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15 },
