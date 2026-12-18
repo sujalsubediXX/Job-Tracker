@@ -1,123 +1,39 @@
-# Job Application Tracking Web Application
+# Job Tracker (React Native + Expo, plain JavaScript)
 
-A full-stack web application for tracking job applications through different hiring stages. Users can add, view, edit, search, and delete applications, and the app stores data in MongoDB.
+Track job applications offline: add, edit, delete, search, filter by status, and see quick stats.
 
-## Features
-
-- Add new job applications
-- View all applications in a table
-- Search by company or job title
-- Filter by application status
-- Edit existing applications
-- Delete applications
-- Pagination support
-- Responsive user interface
-
-## Tech Stack
-
-### Frontend
-- React
-- TypeScript
-- Vite
-- React Router
-- React Hook Form
-- React Query
-- Axios
-
-### Backend
-- Node.js
-- Express
-- TypeScript
-- MongoDB
-- Zod for validation
-
-## Project Structure
-
-- frontend/ - React frontend application
-- backend/ - Express + TypeScript API server
-
-## Prerequisites
-
-- Node.js installed
-- MongoDB running locally or a MongoDB Atlas connection string
-
-## Setup
-
-### 1. Clone the repository
-
+## Run
 ```bash
-git clone <repository-url>
-cd "Job application tracking web application"
-```
-
-### 2. Backend setup
-
-```bash
-cd backend
 npm install
+npx expo install --fix   # aligns native package versions with your Expo SDK
+npx expo start
 ```
+Scan the QR code with Expo Go, or press `a` / `i` for an emulator.
 
-Create a `.env` file based on `.env.example` and set your MongoDB connection:
-
-```env
-MONGODB_URI=mongodb://127.0.0.1:27017/job_tracker
-PORT=4000
-```
-
-Start the backend:
-
+## Test
 ```bash
-npm run dev
+npm test
 ```
 
-### 3. Frontend setup
+## Ship
+1. Change `bundleIdentifier` / `package` in `app.json`.
+2. Add `icon.png` (1024x1024) and `splash` assets under `assets/` and reference them in `app.json`.
+3. `npm i -g eas-cli && eas login && eas build:configure`
+4. `npm run build:android` / `npm run build:ios`, then `eas submit`.
 
-```bash
-cd frontend
-npm install
-npm run dev
+## Structure
+```
+App.js                    navigation, theme, providers
+src/store/                reducer + context (state, persistence)
+src/storage.js            AsyncStorage load/save with validation
+src/screens/              JobListScreen, JobFormScreen
+src/components/           JobCard, StatusBadge, StatusFilter, EmptyState, ErrorBoundary
+src/utils/validation.js   form validation, ids, dates
+__tests__/                reducer + validation tests
 ```
 
-The frontend will run on the Vite development server, usually at:
-
-```text
-http://localhost:5173
-```
-
-## API Endpoints
-
-The backend exposes the following main endpoints:
-
-- GET /applications - List applications
-- GET /applications/:id - Get one application
-- POST /applications - Create an application
-- PATCH /applications/:id - Update an application
-- DELETE /applications/:id - Delete an application
-- GET /health - Health check
-
-## MongoDB Collection
-
-The application data is stored in the MongoDB collection:
-
-```text
-applications
-```
-
-Each application document contains:
-- id
-- company_name
-- job_title
-- job_type
-- status
-- applied_date
-- notes
-- created_at
-- updated_at
-
-## Screenshots
-
-Add screenshots here if needed.
-
-## License
-
-This project is open-source and available under the MIT License.
+## Production notes
+- Data is stored locally and corrupt entries are filtered on load.
+- ErrorBoundary wraps the app; wire in Sentry in `componentDidCatch`.
+- Light/dark mode follows the system; screens have accessibility labels.
+- Next steps if you outgrow local storage: sync with a backend, push reminders (expo-notifications), a date picker.
