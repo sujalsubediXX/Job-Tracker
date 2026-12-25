@@ -5,6 +5,14 @@ import { api } from './api';
 
 const STATUS = { Applied: '#4F46E5', Interview: '#B45309', Offer: '#047857', Rejected: '#BE123C' };
 const TINT = { Applied: '#E9E8FD', Interview: '#FDF0D5', Offer: '#DAF3E8', Rejected: '#FDE4EA' };
+const SOON = 'Opening soon';
+const daysUntil = (d) => Math.round((Date.parse(d) - Date.parse(today())) / 86400000);
+const opens = (d) => {
+  const n = daysUntil(d);
+  if (Number.isNaN(n)) return '';
+  if (n < 0) return 'Should be open';
+  return n === 0 ? 'Opens today' : n === 1 ? 'Opens tomorrow' : `In ${n} days`;
+};
 const AVATARS = ['#4F46E5', '#0E7490', '#B45309', '#047857', '#9D174D', '#6D28D9'];
 const colorFor = (name) => AVATARS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % AVATARS.length];
 const nice = (d) => {
@@ -33,6 +41,7 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('All');
   const [form, setForm] = useState(null);
+  const [tab, setTab] = useState('applied');
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
 
@@ -57,11 +66,11 @@ export default function App() {
       await api(_id ? 'PUT' : 'POST', _id ? `/${_id}` : '', data);
       setJobs(await api('GET'));
     });
-    if (ok) setForm(null);
+    if (ok) { setForm(null); setTab(data.status === SOON ? 'soon' : 'applied'); setFilter('All'); }
     else Alert.alert('Not saved', 'Check your connection and try again.');
   }
 
-  const remove = () => Alert.alert('Delete this application?', form.company, [
+  const remove = () => Alert.alert('Delete this entry?', form.company, [
     { text: 'Keep' },
     { text: 'Delete', style: 'destructive', onPress: async () => {
       const ok = await run(async () => {
@@ -72,9 +81,13 @@ export default function App() {
     } },
   ]);
 
-  const shown = jobs.filter((j) => (filter === 'All' || j.status === filter) &&
-    `${j.company} ${j.position}`.toLowerCase().includes(query.toLowerCase()));
-  const count = (status) => jobs.filter((j) => j.status === status).length;
+  const soon = tab === 'soon';
+  const applied = jobs.filter((j) => j.status !== SOON);
+  const upcoming = jobs.filter((j) => j.status === SOON);
+  const shown = (soon ? [...upcoming].sort((x, y) => x.appliedOn.localeCompare(y.appliedOn)) : applied)
+    .filter((j) => (soon || filter === 'All' || j.status === filter) &&
+      `${j.company} ${j.position}`.toLowerCase().includes(query.toLowerCase()));
+  const count = (status) => applied.filter((j) => j.status === status).length;
 
   const pill = (label, on, color, onPress) => (
     <Pressable key={label} onPress={onPress} style={[s.pill, on && { backgroundColor: color, borderColor: color }]}>
@@ -87,14 +100,21 @@ export default function App() {
       <StatusBar barStyle="light-content" backgroundColor="#1E1B4B" />
       <View style={s.header}>
         <Text style={s.title}>Job tracker</Text>
-        <Text style={s.subtitle}>{jobs.length} {jobs.length === 1 ? 'application' : 'applications'} sent</Text>
-        {jobs.length > 0 && (
+        <Text style={s.subtitle}>{applied.length} {applied.length === 1 ? 'application' : 'applications'} sent, {upcoming.length} opening soon</Text>
+        <View style={s.tabs}>
+          {[['applied', 'Applied'], ['soon', SOON]].map(([key, label]) => (
+            <Pressable key={key} style={[s.tab, tab === key && s.tabOn]} onPress={() => setTab(key)}>
+              <Text style={[s.tabText, tab === key && s.tabTextOn]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {!soon && applied.length > 0 && (
           <View style={s.bar}>
             {Object.keys(STATUS).map((k) => count(k) > 0 &&
               <View key={k} style={{ flex: count(k), backgroundColor: k === 'Applied' ? '#A5B4FC' : STATUS[k] }} />)}
           </View>
         )}
-        <View style={s.stats}>
+        {!soon && <View style={s.stats}>
           {Object.keys(STATUS).map((k) => (
             <Pressable key={k} style={[s.stat, filter === k && s.statOn]}
               onPress={() => setFilter(filter === k ? 'All' : k)}>
@@ -102,7 +122,7 @@ export default function App() {
               <Text style={s.statLabel}>{k}</Text>
             </Pressable>
           ))}
-        </View>
+        </View>}
       </View>
 
       <TextInput style={[s.input, s.search]} placeholder="Search company or position" placeholderTextColor="#8B89A6"
@@ -114,7 +134,8 @@ export default function App() {
         contentContainerStyle={s.list} keyboardShouldPersistTaps="handled"
         ListEmptyComponent={!busy && !error && (
           <Text style={s.empty}>
-            {jobs.length ? 'No matches. Clear the search or filter.' : 'No applications yet. Tap + to add your first.'}
+            {query || (!soon && filter !== 'All') ? 'No matches. Clear the search or filter.'
+              : soon ? 'No upcoming openings. Tap + to add one.' : 'No applications yet. Tap + to add your first.'}
           </Text>
         )}
         renderItem={({ item }) => (
@@ -129,14 +150,16 @@ export default function App() {
               <Text style={s.meta} numberOfLines={1}>{nice(item.appliedOn)}{item.location ? `, ${item.location}` : ''}</Text>
             </View>
             <View style={{ alignItems: 'flex-end', gap: 8 }}>
-              <Text style={[s.badge, { color: STATUS[item.status], backgroundColor: TINT[item.status] }]}>{item.status}</Text>
-              <Text style={s.meta}>{ago(item.appliedOn)}</Text>
+              <Text style={[s.badge, soon ? s.soonBadge : { color: STATUS[item.status], backgroundColor: TINT[item.status] }]}>
+                {soon ? opens(item.appliedOn) : item.status}
+              </Text>
+              {!soon && <Text style={s.meta}>{ago(item.appliedOn)}</Text>}
             </View>
           </Pressable>
         )}
       />
-      <Pressable style={({ pressed }) => [s.fab, pressed && s.pressed]} accessibilityLabel="Add application"
-        onPress={() => setForm(blank())}>
+      <Pressable style={({ pressed }) => [s.fab, pressed && s.pressed]} accessibilityLabel={soon ? 'Add upcoming opening' : 'Add application'}
+        onPress={() => setForm({ ...blank(), status: soon ? SOON : 'Applied' })}>
         <Text style={s.plus}>+</Text>
       </Pressable>
 
@@ -144,13 +167,13 @@ export default function App() {
         {form && (
           <KeyboardAvoidingView style={s.screen} behavior="padding">
             <View style={[s.header, s.formHeader]}>
-              <Text style={s.formTitle}>{form._id ? 'Edit application' : 'New application'}</Text>
+              <Text style={s.formTitle}>{form._id ? 'Edit ' : 'New '}{form.status === SOON ? 'opening' : 'application'}</Text>
               <Text style={s.close} onPress={() => setForm(null)}>Cancel</Text>
             </View>
             <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.formBody}>
               {FIELDS.map(([key, label]) => (
                 <View key={key}>
-                  <Text style={s.label}>{label}</Text>
+                  <Text style={s.label}>{key === 'appliedOn' && form.status === SOON ? 'Opens on (year-month-day)' : label}</Text>
                   <TextInput style={[s.input, key === 'details' && s.multi]} multiline={key === 'details'}
                     autoCapitalize={key === 'link' ? 'none' : 'sentences'}
                     value={form[key]} onChangeText={(v) => setForm({ ...form, [key]: v })} />
@@ -161,15 +184,23 @@ export default function App() {
                   /^https?:/i.test(form.link) ? form.link : `https://${form.link}`
                 ).catch(() => Alert.alert('Could not open that link'))}>Open job link</Text>
               )}
+              {form.status === SOON ? (
+                <Text style={s.open} onPress={() => setForm({ ...form, status: 'Applied', appliedOn: today() })}>
+                  I have applied to this
+                </Text>
+              ) : (
+                <>
               <Text style={s.label}>Status</Text>
               <View style={s.pills}>
                 {Object.keys(STATUS).map((k) =>
                   pill(k, form.status === k, STATUS[k], () => setForm({ ...form, status: k })))}
               </View>
+                </>
+              )}
               <Pressable style={({ pressed }) => [s.button, pressed && s.pressed]} onPress={save}>
-                <Text style={s.buttonText}>{busy ? 'Saving…' : 'Save application'}</Text>
+                <Text style={s.buttonText}>{busy ? 'Saving…' : 'Save'}</Text>
               </Pressable>
-              {form._id && <Text style={s.delete} onPress={remove}>Delete application</Text>}
+              {form._id && <Text style={s.delete} onPress={remove}>Delete</Text>}
             </ScrollView>
           </KeyboardAvoidingView>
         )}
@@ -224,5 +255,11 @@ const s = StyleSheet.create({
   button: { backgroundColor: '#4F46E5', borderRadius: 16, padding: 16, alignItems: 'center', marginTop: 24 },
   buttonText: { color: '#fff', fontWeight: '800', fontSize: 16 },
   delete: { textAlign: 'center', color: '#BE123C', padding: 16 },
+  tabs: { flexDirection: 'row', backgroundColor: '#2E2A66', borderRadius: 14, padding: 4, marginTop: 14 },
+  tab: { flex: 1, paddingVertical: 9, borderRadius: 11, alignItems: 'center' },
+  tabOn: { backgroundColor: '#fff' },
+  tabText: { color: '#C7C5EA', fontWeight: '700' },
+  tabTextOn: { color: INK },
+  soonBadge: { color: '#0E7490', backgroundColor: '#DCF2F7' },
   error: { color: '#BE123C', marginHorizontal: 16, marginTop: 8 },
 });
