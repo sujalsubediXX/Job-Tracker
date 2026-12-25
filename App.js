@@ -1,58 +1,228 @@
-import React from 'react';
-import { useColorScheme } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
-import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useEffect, useState } from 'react';
+import { Alert, FlatList, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView,
+  StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
+import { api } from './api';
 
-import { JobsProvider } from './src/store/JobsContext';
-import ErrorBoundary from './src/components/ErrorBoundary';
-import JobListScreen from './src/screens/JobListScreen';
-import JobFormScreen from './src/screens/JobFormScreen';
-import { getTheme } from './src/theme';
-
-const Stack = createNativeStackNavigator();
+const STATUS = { Applied: '#4F46E5', Interview: '#B45309', Offer: '#047857', Rejected: '#BE123C' };
+const TINT = { Applied: '#E9E8FD', Interview: '#FDF0D5', Offer: '#DAF3E8', Rejected: '#FDE4EA' };
+const AVATARS = ['#4F46E5', '#0E7490', '#B45309', '#047857', '#9D174D', '#6D28D9'];
+const colorFor = (name) => AVATARS[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % AVATARS.length];
+const nice = (d) => {
+  const t = new Date(`${d}T00:00:00`);
+  return Number.isNaN(t.getTime()) ? d : t.toDateString().slice(4);
+};
+const ago = (d) => {
+  const n = daysSince(d);
+  return Number.isNaN(n) ? '' : n === 0 ? 'Today' : n === 1 ? 'Yesterday' : `${n} days ago`;
+};
+const today = () => {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+const daysSince = (date) => Math.max(0, Math.round((Date.parse(today()) - Date.parse(date)) / 86400000));
+const blank = () => ({ company: '', position: '', appliedOn: today(), status: 'Applied',
+  location: '', link: '', details: '' });
+const FIELDS = [
+  ['company', 'Company'], ['position', 'Position'], ['appliedOn', 'Applied on (year-month-day)'],
+  ['location', 'Location'], ['link', 'Job link'], ['details', 'Details and notes'],
+];
 
 export default function App() {
-  const scheme = useColorScheme();
-  const theme = getTheme(scheme);
-  const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
-  const navTheme = {
-    ...base,
-    colors: {
-      ...base.colors,
-      background: theme.bg,
-      card: theme.surface,
-      text: theme.text,
-      border: theme.border,
-      primary: theme.primary,
-    },
-  };
+  const [jobs, setJobs] = useState([]);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('All');
+  const [form, setForm] = useState(null);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState('');
+
+  async function run(task) {
+    setBusy(true); setError('');
+    try { await task(); return true; }
+    catch (e) { setError(`Could not reach your data. ${e.message}`); return false; }
+    finally { setBusy(false); }
+  }
+  const load = () => run(async () => setJobs(await api('GET')));
+  useEffect(() => { load(); }, []);
+
+  async function save() {
+    if (busy) return;
+    if (!form.company.trim() || !form.position.trim())
+      return Alert.alert('Add the company and position');
+    const t = Date.parse(form.appliedOn);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(form.appliedOn) || Number.isNaN(t))
+      return Alert.alert('Write the date as YYYY-MM-DD');
+    const { _id, ...data } = form;
+    const ok = await run(async () => {
+      await api(_id ? 'PUT' : 'POST', _id ? `/${_id}` : '', data);
+      setJobs(await api('GET'));
+    });
+    if (ok) setForm(null);
+    else Alert.alert('Not saved', 'Check your connection and try again.');
+  }
+
+  const remove = () => Alert.alert('Delete this application?', form.company, [
+    { text: 'Keep' },
+    { text: 'Delete', style: 'destructive', onPress: async () => {
+      const ok = await run(async () => {
+        await api('DELETE', `/${form._id}`);
+        setJobs((list) => list.filter((j) => j._id !== form._id));
+      });
+      if (ok) setForm(null);
+    } },
+  ]);
+
+  const shown = jobs.filter((j) => (filter === 'All' || j.status === filter) &&
+    `${j.company} ${j.position}`.toLowerCase().includes(query.toLowerCase()));
+  const count = (status) => jobs.filter((j) => j.status === status).length;
+
+  const pill = (label, on, color, onPress) => (
+    <Pressable key={label} onPress={onPress} style={[s.pill, on && { backgroundColor: color, borderColor: color }]}>
+      <Text style={[s.pillText, on && s.white]}>{label}</Text>
+    </Pressable>
+  );
 
   return (
-    <ErrorBoundary>
-      <SafeAreaProvider>
-        <JobsProvider>
-          <NavigationContainer theme={navTheme}>
-            <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-            <Stack.Navigator>
-              <Stack.Screen
-                name="JobList"
-                component={JobListScreen}
-                options={{ title: 'My Applications' }}
-              />
-              <Stack.Screen
-                name="JobForm"
-                component={JobFormScreen}
-                options={({ route }) => ({
-                  title: route.params?.jobId ? 'Edit Job' : 'Add Job',
-                  presentation: 'modal',
-                })}
-              />
-            </Stack.Navigator>
-          </NavigationContainer>
-        </JobsProvider>
-      </SafeAreaProvider>
-    </ErrorBoundary>
+    <View style={s.screen}>
+      <StatusBar barStyle="light-content" backgroundColor="#1E1B4B" />
+      <View style={s.header}>
+        <Text style={s.title}>Job tracker</Text>
+        <Text style={s.subtitle}>{jobs.length} {jobs.length === 1 ? 'application' : 'applications'} sent</Text>
+        {jobs.length > 0 && (
+          <View style={s.bar}>
+            {Object.keys(STATUS).map((k) => count(k) > 0 &&
+              <View key={k} style={{ flex: count(k), backgroundColor: k === 'Applied' ? '#A5B4FC' : STATUS[k] }} />)}
+          </View>
+        )}
+        <View style={s.stats}>
+          {Object.keys(STATUS).map((k) => (
+            <Pressable key={k} style={[s.stat, filter === k && s.statOn]}
+              onPress={() => setFilter(filter === k ? 'All' : k)}>
+              <Text style={s.statNumber}>{count(k)}</Text>
+              <Text style={s.statLabel}>{k}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      <TextInput style={[s.input, s.search]} placeholder="Search company or position" placeholderTextColor="#8B89A6"
+        value={query} onChangeText={setQuery} />
+      {!!error && <Text style={s.error} onPress={load}>{error} Tap to retry.</Text>}
+
+      <FlatList
+        data={shown} keyExtractor={(j) => j._id} onRefresh={load} refreshing={busy}
+        contentContainerStyle={s.list} keyboardShouldPersistTaps="handled"
+        ListEmptyComponent={!busy && !error && (
+          <Text style={s.empty}>
+            {jobs.length ? 'No matches. Clear the search or filter.' : 'No applications yet. Tap + to add your first.'}
+          </Text>
+        )}
+        renderItem={({ item }) => (
+          <Pressable style={({ pressed }) => [s.card, pressed && s.pressed]}
+            onPress={() => setForm({ ...blank(), ...item })}>
+            <View style={[s.avatar, { backgroundColor: colorFor(item.company) }]}>
+              <Text style={s.letter}>{item.company.trim().charAt(0).toUpperCase()}</Text>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={s.company} numberOfLines={1}>{item.company}</Text>
+              <Text style={s.position} numberOfLines={1}>{item.position}</Text>
+              <Text style={s.meta} numberOfLines={1}>{nice(item.appliedOn)}{item.location ? `, ${item.location}` : ''}</Text>
+            </View>
+            <View style={{ alignItems: 'flex-end', gap: 8 }}>
+              <Text style={[s.badge, { color: STATUS[item.status], backgroundColor: TINT[item.status] }]}>{item.status}</Text>
+              <Text style={s.meta}>{ago(item.appliedOn)}</Text>
+            </View>
+          </Pressable>
+        )}
+      />
+      <Pressable style={({ pressed }) => [s.fab, pressed && s.pressed]} accessibilityLabel="Add application"
+        onPress={() => setForm(blank())}>
+        <Text style={s.plus}>+</Text>
+      </Pressable>
+
+      <Modal visible={!!form} animationType="slide" onRequestClose={() => setForm(null)}>
+        {form && (
+          <KeyboardAvoidingView style={s.screen} behavior="padding">
+            <View style={[s.header, s.formHeader]}>
+              <Text style={s.formTitle}>{form._id ? 'Edit application' : 'New application'}</Text>
+              <Text style={s.close} onPress={() => setForm(null)}>Cancel</Text>
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.formBody}>
+              {FIELDS.map(([key, label]) => (
+                <View key={key}>
+                  <Text style={s.label}>{label}</Text>
+                  <TextInput style={[s.input, key === 'details' && s.multi]} multiline={key === 'details'}
+                    autoCapitalize={key === 'link' ? 'none' : 'sentences'}
+                    value={form[key]} onChangeText={(v) => setForm({ ...form, [key]: v })} />
+                </View>
+              ))}
+              {!!form.link && (
+                <Text style={s.open} onPress={() => Linking.openURL(
+                  /^https?:/i.test(form.link) ? form.link : `https://${form.link}`
+                ).catch(() => Alert.alert('Could not open that link'))}>Open job link</Text>
+              )}
+              <Text style={s.label}>Status</Text>
+              <View style={s.pills}>
+                {Object.keys(STATUS).map((k) =>
+                  pill(k, form.status === k, STATUS[k], () => setForm({ ...form, status: k })))}
+              </View>
+              <Pressable style={({ pressed }) => [s.button, pressed && s.pressed]} onPress={save}>
+                <Text style={s.buttonText}>{busy ? 'Saving…' : 'Save application'}</Text>
+              </Pressable>
+              {form._id && <Text style={s.delete} onPress={remove}>Delete application</Text>}
+            </ScrollView>
+          </KeyboardAvoidingView>
+        )}
+      </Modal>
+    </View>
   );
 }
+
+const INK = '#1E1B4B';
+const TOP = (StatusBar.currentHeight || 40) + 14;
+const s = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#F3F2FA' },
+  header: { backgroundColor: INK, paddingTop: TOP, paddingHorizontal: 20, paddingBottom: 20,
+    borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  title: { color: '#fff', fontSize: 30, fontWeight: '800' },
+  subtitle: { color: '#C7C5EA', marginTop: 2 },
+  bar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', marginTop: 16, gap: 2 },
+  stats: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  stat: { flex: 1, backgroundColor: '#2E2A66', borderRadius: 14, paddingVertical: 10, alignItems: 'center',
+    borderWidth: 2, borderColor: '#2E2A66' },
+  statOn: { borderColor: '#A5B4FC' },
+  statNumber: { color: '#fff', fontSize: 22, fontWeight: '800' },
+  statLabel: { color: '#C7C5EA', fontSize: 12 },
+  input: { backgroundColor: '#fff', color: INK, borderRadius: 14, borderWidth: 1, borderColor: '#E0DEF0',
+    paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
+  search: { margin: 16, marginBottom: 4 },
+  list: { padding: 16, paddingBottom: 110 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 18,
+    padding: 14, marginBottom: 12, elevation: 2 },
+  pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
+  avatar: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  letter: { color: '#fff', fontSize: 22, fontWeight: '800' },
+  company: { color: INK, fontSize: 17, fontWeight: '700' },
+  position: { color: '#45436B', marginTop: 1 },
+  meta: { color: '#77759A', fontSize: 12, marginTop: 3 },
+  badge: { fontSize: 12, fontWeight: '700', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, overflow: 'hidden' },
+  empty: { textAlign: 'center', color: '#77759A', marginTop: 48, fontSize: 16 },
+  fab: { position: 'absolute', right: 22, bottom: 40, width: 62, height: 62, borderRadius: 22,
+    backgroundColor: '#4F46E5', alignItems: 'center', justifyContent: 'center', elevation: 8 },
+  plus: { color: '#fff', fontSize: 34, lineHeight: 38 },
+  formHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  formTitle: { color: '#fff', fontSize: 22, fontWeight: '800' },
+  close: { color: '#C7C5EA', fontSize: 16, padding: 6 },
+  formBody: { padding: 20, paddingBottom: 48 },
+  label: { color: '#45436B', fontWeight: '600', marginTop: 14, marginBottom: 6 },
+  multi: { minHeight: 120, textAlignVertical: 'top' },
+  open: { color: '#4F46E5', fontWeight: '700', marginTop: 12 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  pill: { borderWidth: 1, borderColor: '#CFCCE6', borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 },
+  pillText: { color: INK, fontWeight: '600' },
+  white: { color: '#fff' },
+  button: { backgroundColor: '#4F46E5', borderRadius: 16, padding: 16, alignItems: 'center', marginTop: 24 },
+  buttonText: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  delete: { textAlign: 'center', color: '#BE123C', padding: 16 },
+  error: { color: '#BE123C', marginHorizontal: 16, marginTop: 8 },
+});
