@@ -5,8 +5,8 @@ import {
 } from 'react-native';
 import { api } from './api';
 
-const STATUS = { Applied: '#4F46E5', Interview: '#B45309', Offer: '#047857', Rejected: '#BE123C' };
-const TINT = { Applied: '#E9E8FD', Interview: '#FDF0D5', Offer: '#DAF3E8', Rejected: '#FDE4EA' };
+const STATUS = { Applied: '#4F46E5', Interview: '#B45309', Offer: '#047857', Rejected: '#BE123C', 'No Response': '#64748B' };
+const TINT = { Applied: '#E9E8FD', Interview: '#FDF0D5', Offer: '#DAF3E8', Rejected: '#FDE4EA', 'No Response': '#E8ECF2' };
 const SOON = 'Opening soon';
 const daysUntil = (d) => Math.round((Date.parse(d) - Date.parse(today())) / 86400000);
 const opens = (d) => {
@@ -72,6 +72,18 @@ export default function App() {
     });
     if (ok) { setForm(null); setTab(data.status === SOON ? 'soon' : 'applied'); setFilter('All'); }
     else Alert.alert('Not saved', 'Check your connection and try again.');
+  }
+
+  const [picking, setPicking] = useState(null);
+  async function change(status) {
+    if (busy) return;
+    const { _id, ...data } = picking;
+    const ok = await run(async () => {
+      await api('PUT', `/${_id}`, { ...data, status });
+      setJobs(await api('GET'));
+    });
+    setPicking(null);
+    if (!ok) Alert.alert('Not saved', 'Check your connection and try again.');
   }
 
   const remove = () => Alert.alert('Delete this entry?', form.company, [
@@ -159,8 +171,9 @@ export default function App() {
               <Text style={s.meta} numberOfLines={1}>{nice(item.appliedOn)}{item.location ? `, ${item.location}` : ''}</Text>
             </View>
             <View style={{ alignItems: 'flex-end', gap: 8 }}>
-              <Text style={[s.badge, soon ? s.soonBadge : { color: STATUS[item.status], backgroundColor: TINT[item.status] }]}>
-                {soon ? opens(item.appliedOn) : item.status}
+              <Text style={[s.badge, soon ? s.soonBadge : { color: STATUS[item.status], backgroundColor: TINT[item.status] }]}
+                onPress={['Applied', 'No Response'].includes(item.status) ? () => setPicking(item) : undefined}>
+                {soon ? opens(item.appliedOn) : item.status}{['Applied', 'No Response'].includes(item.status) ? ' ▾' : ''}
               </Text>
               {!soon && <Text style={s.meta}>{ago(item.appliedOn)}</Text>}
             </View>
@@ -171,6 +184,20 @@ export default function App() {
         onPress={() => setForm({ ...blank(), status: soon ? SOON : 'Applied' })}>
         <Text style={s.plus}>+</Text>
       </Pressable>
+
+      <Modal visible={!!picking} transparent animationType="fade" onRequestClose={() => setPicking(null)}>
+        <Pressable style={s.shade} onPress={() => setPicking(null)}>
+          <Pressable style={s.sheet}>
+            <Text style={s.company}>{picking?.company}</Text>
+            {['Interview', 'Offer', 'Rejected', 'No Response'].filter((k) => k !== picking?.status).map((k) => (
+              <Pressable key={k} style={[s.option, { backgroundColor: TINT[k] }]} onPress={() => change(k)}>
+                <Text style={[s.pillText, { color: STATUS[k] }]}>{k}</Text>
+              </Pressable>
+            ))}
+            <Text style={s.delete} onPress={() => setPicking(null)}>Cancel</Text>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       <Modal visible={!!form} animationType="slide" onRequestClose={() => setForm(null)}>
         {form && (
@@ -238,7 +265,7 @@ const s = StyleSheet.create({
   },
   statOn: { borderColor: '#A5B4FC' },
   statNumber: { color: '#fff', fontSize: 22, fontWeight: '800' },
-  statLabel: { color: '#C7C5EA', fontSize: 12 },
+  statLabel: { color: '#C7C5EA', fontSize: 10, textAlign: 'center' },
   input: {
     backgroundColor: '#fff', color: INK, borderRadius: 14, borderWidth: 1, borderColor: '#E0DEF0',
     paddingHorizontal: 14, paddingVertical: 12, fontSize: 16
@@ -282,5 +309,8 @@ const s = StyleSheet.create({
   tabText: { color: '#C7C5EA', fontWeight: '700' },
   tabTextOn: { color: INK },
   soonBadge: { color: '#0E7490', backgroundColor: '#DCF2F7' },
+  shade: { flex: 1, backgroundColor: '#0008', justifyContent: 'center', padding: 24 },
+  sheet: { backgroundColor: '#fff', borderRadius: 20, padding: 20, gap: 10 },
+  option: { padding: 14, borderRadius: 12, alignItems: 'center' },
   error: { color: '#BE123C', marginHorizontal: 16, marginTop: 8 },
 });
