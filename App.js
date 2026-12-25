@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Alert, FlatList, Image, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView,
-  StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Alert, FlatList, Image, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView,
+  StatusBar, StyleSheet, Text, TextInput, View
+} from 'react-native';
 import { api } from './api';
 
 const STATUS = { Applied: '#4F46E5', Interview: '#B45309', Offer: '#047857', Rejected: '#BE123C' };
@@ -29,8 +31,10 @@ const today = () => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
 const daysSince = (date) => Math.max(0, Math.round((Date.parse(today()) - Date.parse(date)) / 86400000));
-const blank = () => ({ company: '', position: '', appliedOn: today(), status: 'Applied',
-  location: '', link: '', details: '' });
+const blank = () => ({
+  company: '', position: '', appliedOn: today(), status: 'Applied',
+  location: '', link: '', details: ''
+});
 const FIELDS = [
   ['company', 'Company'], ['position', 'Position'], ['appliedOn', 'Applied on (year-month-day)'],
   ['location', 'Location'], ['link', 'Job link'], ['details', 'Details and notes'],
@@ -72,13 +76,15 @@ export default function App() {
 
   const remove = () => Alert.alert('Delete this entry?', form.company, [
     { text: 'Keep' },
-    { text: 'Delete', style: 'destructive', onPress: async () => {
-      const ok = await run(async () => {
-        await api('DELETE', `/${form._id}`);
-        setJobs((list) => list.filter((j) => j._id !== form._id));
-      });
-      if (ok) setForm(null);
-    } },
+    {
+      text: 'Delete', style: 'destructive', onPress: async () => {
+        const ok = await run(async () => {
+          await api('DELETE', `/${form._id}`);
+          setJobs((list) => list.filter((j) => j._id !== form._id));
+        });
+        if (ok) setForm(null);
+      }
+    },
   ]);
 
   const soon = tab === 'soon';
@@ -193,11 +199,11 @@ export default function App() {
                 </Text>
               ) : (
                 <>
-              <Text style={s.label}>Status</Text>
-              <View style={s.pills}>
-                {Object.keys(STATUS).map((k) =>
-                  pill(k, form.status === k, STATUS[k], () => setForm({ ...form, status: k })))}
-              </View>
+                  <Text style={s.label}>Status</Text>
+                  <View style={s.pills}>
+                    {Object.keys(STATUS).map((k) =>
+                      pill(k, form.status === k, STATUS[k], () => setForm({ ...form, status: k })))}
+                  </View>
                 </>
               )}
               <Pressable style={({ pressed }) => [s.button, pressed && s.pressed]} onPress={save}>
@@ -216,25 +222,33 @@ const INK = '#1E1B4B';
 const TOP = (StatusBar.currentHeight || 40) + 14;
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#F3F2FA' },
-  header: { backgroundColor: INK, paddingTop: TOP, paddingHorizontal: 20, paddingBottom: 20,
-    borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  header: {
+    backgroundColor: INK, paddingTop: TOP, paddingHorizontal: 20, paddingBottom: 20,
+    borderBottomLeftRadius: 28, borderBottomRightRadius: 28
+  },
   title: { color: '#fff', fontSize: 30, fontWeight: '800' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   logo: { width: 42, height: 42, borderRadius: 12 },
   subtitle: { color: '#C7C5EA', marginTop: 2 },
   bar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', marginTop: 16, gap: 2 },
   stats: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  stat: { flex: 1, backgroundColor: '#2E2A66', borderRadius: 14, paddingVertical: 10, alignItems: 'center',
-    borderWidth: 2, borderColor: '#2E2A66' },
+  stat: {
+    flex: 1, backgroundColor: '#2E2A66', borderRadius: 14, paddingVertical: 10, alignItems: 'center',
+    borderWidth: 2, borderColor: '#2E2A66'
+  },
   statOn: { borderColor: '#A5B4FC' },
   statNumber: { color: '#fff', fontSize: 22, fontWeight: '800' },
   statLabel: { color: '#C7C5EA', fontSize: 12 },
-  input: { backgroundColor: '#fff', color: INK, borderRadius: 14, borderWidth: 1, borderColor: '#E0DEF0',
-    paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
+  input: {
+    backgroundColor: '#fff', color: INK, borderRadius: 14, borderWidth: 1, borderColor: '#E0DEF0',
+    paddingHorizontal: 14, paddingVertical: 12, fontSize: 16
+  },
   search: { margin: 16, marginBottom: 4 },
   list: { padding: 16, paddingBottom: 110 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 18,
-    padding: 14, marginBottom: 12, elevation: 2 },
+  card: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 18,
+    padding: 14, marginBottom: 12, elevation: 2
+  },
   pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
   avatar: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   letter: { color: '#fff', fontSize: 22, fontWeight: '800' },
@@ -243,8 +257,10 @@ const s = StyleSheet.create({
   meta: { color: '#77759A', fontSize: 12, marginTop: 3 },
   badge: { fontSize: 12, fontWeight: '700', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, overflow: 'hidden' },
   empty: { textAlign: 'center', color: '#77759A', marginTop: 48, fontSize: 16 },
-  fab: { position: 'absolute', right: 22, bottom: 40, width: 62, height: 62, borderRadius: 22,
-    backgroundColor: '#4F46E5', alignItems: 'center', justifyContent: 'center', elevation: 8 },
+  fab: {
+    position: 'absolute', right: 22, bottom: 40, width: 62, height: 62, borderRadius: 22,
+    backgroundColor: '#4F46E5', alignItems: 'center', justifyContent: 'center', elevation: 8
+  },
   plus: { color: '#fff', fontSize: 34, lineHeight: 38 },
   formHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   formTitle: { color: '#fff', fontSize: 22, fontWeight: '800' },
