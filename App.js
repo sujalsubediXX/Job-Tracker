@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, FlatList, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView,
+import { Alert, FlatList, Image, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView,
   StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
 import { api } from './api';
 
@@ -99,7 +99,10 @@ export default function App() {
     <View style={s.screen}>
       <StatusBar barStyle="light-content" backgroundColor="#1E1B4B" />
       <View style={s.header}>
-        <Text style={s.title}>Job tracker</Text>
+        <View style={s.brand}>
+          <Image source={require('./assets/icon.png')} style={s.logo} />
+          <Text style={s.title}>JobTracker</Text>
+        </View>
         <Text style={s.subtitle}>{applied.length} {applied.length === 1 ? 'application' : 'applications'} sent, {upcoming.length} opening soon</Text>
         <View style={s.tabs}>
           {[['applied', 'Applied'], ['soon', SOON]].map(([key, label]) => (
@@ -216,6 +219,8 @@ const s = StyleSheet.create({
   header: { backgroundColor: INK, paddingTop: TOP, paddingHorizontal: 20, paddingBottom: 20,
     borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
   title: { color: '#fff', fontSize: 30, fontWeight: '800' },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  logo: { width: 42, height: 42, borderRadius: 12 },
   subtitle: { color: '#C7C5EA', marginTop: 2 },
   bar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', marginTop: 16, gap: 2 },
   stats: { flexDirection: 'row', gap: 8, marginTop: 14 },

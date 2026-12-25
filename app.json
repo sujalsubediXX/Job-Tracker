@@ -1,2 +1,28 @@
-{ "expo": { "name": "Job Tracker", "slug": "job-tracker", "version": "1.0.0", "orientation": "portrait",
-  "android": { "package": "com.sujal.jobtracker" } } }
+{
+  "expo": {
+    "name": "JobTracker",
+    "slug": "jobtracker",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "android": {
+      "package": "com.sujal.jobtracker",
+      "versionCode": 2,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFFFFF"
+      }
+    },
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "imageWidth": 180,
+          "backgroundColor": "#1E1B4B"
+        }
+      ]
+    ]
+  }
+}
