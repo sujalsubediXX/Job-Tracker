@@ -3,7 +3,7 @@ import {
   Alert, FlatList, Image, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView,
   StatusBar, StyleSheet, Text, TextInput, View
 } from 'react-native';
-import { api } from './api';
+import { useJobs } from './offline';
 
 const STATUS = { Applied: '#4F46E5', Interview: '#B45309', Offer: '#047857', Rejected: '#BE123C', 'No Response': '#64748B', 'Missed Interview': '#C2410C', Declined: '#7E22CE' };
 const TINT = { Applied: '#E9E8FD', Interview: '#FDF0D5', Offer: '#DAF3E8', Rejected: '#FDE4EA', 'No Response': '#E8ECF2', 'Missed Interview': '#FFEDD5', Declined: '#F3E8FF' };
@@ -41,62 +41,34 @@ const FIELDS = [
 ];
 
 export default function App() {
-  const [jobs, setJobs] = useState([]);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('All');
   const [form, setForm] = useState(null);
   const [tab, setTab] = useState('applied');
-  const [busy, setBusy] = useState(true);
-  const [error, setError] = useState('');
 
-  async function run(task) {
-    setBusy(true); setError('');
-    try { await task(); return true; }
-    catch (e) { setError(`Could not reach your data. ${e.message}`); return false; }
-    finally { setBusy(false); }
-  }
-  const load = () => run(async () => setJobs(await api('GET')));
-  useEffect(() => { load(); }, []);
+  const { jobs, waiting, busy, offline, sync, save: saveJob, remove: removeJob } = useJobs();
+  const [picking, setPicking] = useState(null);
 
-  async function save() {
-    if (busy) return;
+  function save() {
     if (!form.company.trim() || !form.position.trim())
       return Alert.alert('Add the company and position');
     const t = Date.parse(form.appliedOn);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(form.appliedOn) || Number.isNaN(t))
       return Alert.alert('Write the date as YYYY-MM-DD');
-    const { _id, ...data } = form;
-    const ok = await run(async () => {
-      await api(_id ? 'PUT' : 'POST', _id ? `/${_id}` : '', data);
-      setJobs(await api('GET'));
-    });
-    if (ok) { setForm(null); setTab(data.status === SOON ? 'soon' : 'applied'); setFilter('All'); }
-    else Alert.alert('Not saved', 'Check your connection and try again.');
+    saveJob(form);
+    setTab(form.status === SOON ? 'soon' : 'applied');
+    setFilter('All');
+    setForm(null);
   }
 
-  const [picking, setPicking] = useState(null);
-  async function change(status) {
-    if (busy) return;
-    const { _id, ...data } = picking;
-    const ok = await run(async () => {
-      await api('PUT', `/${_id}`, { ...data, status });
-      setJobs(await api('GET'));
-    });
+  function change(status) {
+    saveJob({ ...picking, status });
     setPicking(null);
-    if (!ok) Alert.alert('Not saved', 'Check your connection and try again.');
   }
 
   const remove = () => Alert.alert('Delete this entry?', form.company, [
     { text: 'Keep' },
-    {
-      text: 'Delete', style: 'destructive', onPress: async () => {
-        const ok = await run(async () => {
-          await api('DELETE', `/${form._id}`);
-          setJobs((list) => list.filter((j) => j._id !== form._id));
-        });
-        if (ok) setForm(null);
-      }
-    },
+    { text: 'Delete', style: 'destructive', onPress: () => { removeJob(form._id); setForm(null); } },
   ]);
 
   const soon = tab === 'soon';
@@ -148,12 +120,17 @@ export default function App() {
 
       <TextInput style={[s.input, s.search]} placeholder="Search company or position" placeholderTextColor="#8B89A6"
         value={query} onChangeText={setQuery} />
-      {!!error && <Text style={s.error} onPress={load}>{error} Tap to retry.</Text>}
+      {(offline || waiting > 0) && (
+        <Text style={s.error} onPress={() => sync()}>
+          {offline ? 'Offline, showing saved data.' : 'Syncing.'}
+          {waiting > 0 ? ` ${waiting} ${waiting === 1 ? 'change' : 'changes'} waiting to sync.` : ''} Tap to retry.
+        </Text>
+      )}
 
       <FlatList
-        data={shown} keyExtractor={(j) => j._id} onRefresh={load} refreshing={busy}
+        data={shown} keyExtractor={(j) => j._id} onRefresh={() => sync()} refreshing={busy}
         contentContainerStyle={s.list} keyboardShouldPersistTaps="handled"
-        ListEmptyComponent={!busy && !error && (
+        ListEmptyComponent={!busy && (
           <Text style={s.empty}>
             {query || (!soon && filter !== 'All') ? 'No matches. Clear the search or filter.'
               : soon ? 'No upcoming openings. Tap + to add one.' : 'No applications yet. Tap + to add your first.'}
@@ -234,7 +211,7 @@ export default function App() {
                 </>
               )}
               <Pressable style={({ pressed }) => [s.button, pressed && s.pressed]} onPress={save}>
-                <Text style={s.buttonText}>{busy ? 'Saving…' : 'Save'}</Text>
+                <Text style={s.buttonText}>Save</Text>
               </Pressable>
               {form._id && <Text style={s.delete} onPress={remove}>Delete</Text>}
             </ScrollView>
