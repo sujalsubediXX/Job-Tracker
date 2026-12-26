@@ -7,9 +7,10 @@ import { readImage, writeImage } from './images';
 
 export default function Screenshot({ job, value, onChange }) {
   const [saved, setSaved] = useState('');
-  const [full, setFull] = useState(false);
+  const [full, setFull] = useState('');
   const key = job.clientId || job._id;
-  const uri = value !== undefined ? value : saved;
+  // up to two images, kept in one field separated by a new line
+  const list = (value !== undefined ? value : saved).split('\n').filter(Boolean);
 
   useEffect(() => {
     if (!key || !job.hasImage) return;
@@ -32,23 +33,26 @@ export default function Screenshot({ job, value, onChange }) {
     const edit = ImageManipulator.manipulate(source);
     if (width > 1080) edit.resize({ width: 1080 });
     const out = await (await edit.renderAsync()).saveAsync({ compress: 0.6, format: SaveFormat.JPEG, base64: true });
-    onChange(`data:image/jpeg;base64,${out.base64}`);
+    onChange([...list, `data:image/jpeg;base64,${out.base64}`].join('\n'));
   }
 
   const link = { color: '#4F46E5', fontWeight: '700', paddingVertical: 10 };
   return (
     <View style={{ marginTop: 14 }}>
-      {!!uri && (
-        <Pressable onPress={() => setFull(true)}>
-          <Image source={{ uri }} style={{ height: 320, borderRadius: 14, backgroundColor: '#fff' }} resizeMode="contain" />
-        </Pressable>
-      )}
-      {!uri && job.hasImage && value === undefined && <Text>Screenshot not saved on this phone yet.</Text>}
-      <Text style={link} onPress={pick}>{uri ? 'Change screenshot' : 'Add screenshot'}</Text>
-      {!!uri && <Text style={[link, { color: '#BE123C' }]} onPress={() => onChange('')}>Remove screenshot</Text>}
-      <Modal visible={full} onRequestClose={() => setFull(false)}>
-        <Pressable style={{ flex: 1, backgroundColor: '#000' }} onPress={() => setFull(false)}>
-          {!!uri && <Image source={{ uri }} style={{ flex: 1 }} resizeMode="contain" />}
+      {list.map((uri, i) => (
+        <View key={i}>
+          <Pressable onPress={() => setFull(uri)}>
+            <Image source={{ uri }} style={{ height: 300, borderRadius: 14, backgroundColor: '#fff' }} resizeMode="contain" />
+          </Pressable>
+          <Text style={[link, { color: '#BE123C' }]}
+            onPress={() => onChange(list.filter((_, n) => n !== i).join('\n'))}>Remove screenshot {i + 1}</Text>
+        </View>
+      ))}
+      {!list.length && job.hasImage && value === undefined && <Text>Screenshot not saved on this phone yet.</Text>}
+      {list.length < 2 && <Text style={link} onPress={pick}>Add screenshot ({list.length}/2)</Text>}
+      <Modal visible={!!full} onRequestClose={() => setFull('')}>
+        <Pressable style={{ flex: 1, backgroundColor: '#000' }} onPress={() => setFull('')}>
+          {!!full && <Image source={{ uri: full }} style={{ flex: 1 }} resizeMode="contain" />}
         </Pressable>
       </Modal>
     </View>
