@@ -5,8 +5,8 @@ import {
 } from 'react-native';
 import { api } from './api';
 
-const STATUS = { Applied: '#4F46E5', Interview: '#B45309', Offer: '#047857', Rejected: '#BE123C', 'No Response': '#64748B' };
-const TINT = { Applied: '#E9E8FD', Interview: '#FDF0D5', Offer: '#DAF3E8', Rejected: '#FDE4EA', 'No Response': '#E8ECF2' };
+const STATUS = { Applied: '#4F46E5', Interview: '#B45309', Offer: '#047857', Rejected: '#BE123C', 'No Response': '#64748B', 'Missed Interview': '#C2410C', Declined: '#7E22CE' };
+const TINT = { Applied: '#E9E8FD', Interview: '#FDF0D5', Offer: '#DAF3E8', Rejected: '#FDE4EA', 'No Response': '#E8ECF2', 'Missed Interview': '#FFEDD5', Declined: '#F3E8FF' };
 const SOON = 'Opening soon';
 const daysUntil = (d) => Math.round((Date.parse(d) - Date.parse(today())) / 86400000);
 const opens = (d) => {
@@ -172,8 +172,8 @@ export default function App() {
             </View>
             <View style={{ alignItems: 'flex-end', gap: 8 }}>
               <Text style={[s.badge, soon ? s.soonBadge : { color: STATUS[item.status], backgroundColor: TINT[item.status] }]}
-                onPress={['Applied', 'No Response'].includes(item.status) ? () => setPicking(item) : undefined}>
-                {soon ? opens(item.appliedOn) : item.status}{['Applied', 'No Response'].includes(item.status) ? ' ▾' : ''}
+                onPress={!soon ? () => setPicking(item) : undefined}>
+                {soon ? opens(item.appliedOn) : item.status}{!soon ? ' ▾' : ''}
               </Text>
               {!soon && <Text style={s.meta}>{ago(item.appliedOn)}</Text>}
             </View>
@@ -189,7 +189,7 @@ export default function App() {
         <Pressable style={s.shade} onPress={() => setPicking(null)}>
           <Pressable style={s.sheet}>
             <Text style={s.company}>{picking?.company}</Text>
-            {['Interview', 'Offer', 'Rejected', 'No Response'].filter((k) => k !== picking?.status).map((k) => (
+            {['Interview', 'Missed Interview', 'Offer', 'Declined', 'Rejected', 'No Response'].filter((k) => k !== picking?.status).map((k) => (
               <Pressable key={k} style={[s.option, { backgroundColor: TINT[k] }]} onPress={() => change(k)}>
                 <Text style={[s.pillText, { color: STATUS[k] }]}>{k}</Text>
               </Pressable>
@@ -258,9 +258,9 @@ const s = StyleSheet.create({
   logo: { width: 42, height: 42, borderRadius: 12 },
   subtitle: { color: '#C7C5EA', marginTop: 2 },
   bar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', marginTop: 16, gap: 2 },
-  stats: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   stat: {
-    flex: 1, backgroundColor: '#2E2A66', borderRadius: 14, paddingVertical: 10, alignItems: 'center',
+    flexGrow: 1, flexBasis: '22%', backgroundColor: '#2E2A66', borderRadius: 14, paddingVertical: 10, alignItems: 'center',
     borderWidth: 2, borderColor: '#2E2A66'
   },
   statOn: { borderColor: '#A5B4FC' },
