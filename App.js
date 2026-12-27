@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Alert, FlatList, Image, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView,
-  StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Alert, FlatList, Image, KeyboardAvoidingView, Linking, Modal, Pressable, ScrollView,
+  StatusBar, StyleSheet, Text, TextInput, View
+} from 'react-native';
 import { useJobs } from './offline';
 import Screenshot from './Screenshot';
+import ImageViewer from './ImageViewer';
 
 const STATUS = { Applied: '#4F46E5', Interview: '#B45309', Offer: '#047857', Rejected: '#BE123C', 'No Response': '#64748B', 'Missed Interview': '#C2410C', Declined: '#7E22CE' };
 const TINT = { Applied: '#E9E8FD', Interview: '#FDF0D5', Offer: '#DAF3E8', Rejected: '#FDE4EA', 'No Response': '#E8ECF2', 'Missed Interview': '#FFEDD5', Declined: '#F3E8FF' };
@@ -30,8 +33,10 @@ const today = () => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 };
 const daysSince = (date) => Math.max(0, Math.round((Date.parse(today()) - Date.parse(date)) / 86400000));
-const blank = () => ({ company: '', position: '', appliedOn: today(), status: 'Applied',
-  location: '', link: '', details: '' });
+const blank = () => ({
+  company: '', position: '', appliedOn: today(), status: 'Applied',
+  location: '', link: '', details: ''
+});
 const FIELDS = [
   ['company', 'Company'], ['position', 'Position'], ['appliedOn', 'Applied on (year-month-day)'],
   ['location', 'Location'], ['link', 'Job link'], ['details', 'Details and notes'],
@@ -45,6 +50,7 @@ export default function App() {
 
   const { jobs, waiting, busy, offline, sync, save: saveJob, remove: removeJob } = useJobs();
   const [picking, setPicking] = useState(null);
+  const [viewing, setViewing] = useState(null);
 
   function save() {
     if (!form.company.trim() || !form.position.trim())
@@ -147,13 +153,18 @@ export default function App() {
               <Text style={s.company} numberOfLines={1}>{item.company}</Text>
               <Text style={s.position} numberOfLines={1}>{item.position}</Text>
               <Text style={s.meta} numberOfLines={1}>{nice(item.appliedOn)}{item.location ? `, ${item.location}` : ''}</Text>
+              {!soon && <Text style={s.meta}>{ago(item.appliedOn)}</Text>}
             </View>
             <View style={{ alignItems: 'flex-end', gap: 8 }}>
               <Text style={[s.badge, soon ? s.soonBadge : { color: STATUS[item.status], backgroundColor: TINT[item.status] }]}
                 onPress={!soon ? () => setPicking(item) : undefined}>
                 {soon ? opens(item.appliedOn) : item.status}{!soon ? ' ▾' : ''}
               </Text>
-              {!soon && <Text style={s.meta}>{ago(item.appliedOn)}</Text>}
+              {item.hasImage && (
+                <Pressable style={s.view} hitSlop={8} onPress={() => setViewing(item)}>
+                  <Text style={s.viewText}>Image</Text>
+                </Pressable>
+              )}
             </View>
           </Pressable>
         )}
@@ -162,6 +173,8 @@ export default function App() {
         onPress={() => setForm({ ...blank(), status: soon ? SOON : 'Applied' })}>
         <Text style={s.plus}>+</Text>
       </Pressable>
+
+      {viewing && <ImageViewer job={viewing} onClose={() => setViewing(null)} />}
 
       <Modal visible={!!picking} transparent animationType="fade" onRequestClose={() => setPicking(null)}>
         <Pressable style={s.shade} onPress={() => setPicking(null)}>
@@ -206,11 +219,11 @@ export default function App() {
                 </Text>
               ) : (
                 <>
-              <Text style={s.label}>Status</Text>
-              <View style={s.pills}>
-                {Object.keys(STATUS).map((k) =>
-                  pill(k, form.status === k, STATUS[k], () => setForm({ ...form, status: k })))}
-              </View>
+                  <Text style={s.label}>Status</Text>
+                  <View style={s.pills}>
+                    {Object.keys(STATUS).map((k) =>
+                      pill(k, form.status === k, STATUS[k], () => setForm({ ...form, status: k })))}
+                  </View>
                 </>
               )}
               <Pressable style={({ pressed }) => [s.button, pressed && s.pressed]} onPress={save}>
@@ -229,25 +242,33 @@ const INK = '#1E1B4B';
 const TOP = (StatusBar.currentHeight || 40) + 14;
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#F3F2FA' },
-  header: { backgroundColor: INK, paddingTop: TOP, paddingHorizontal: 20, paddingBottom: 20,
-    borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  header: {
+    backgroundColor: INK, paddingTop: TOP, paddingHorizontal: 20, paddingBottom: 20,
+    borderBottomLeftRadius: 28, borderBottomRightRadius: 28
+  },
   title: { color: '#fff', fontSize: 30, fontWeight: '800' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   logo: { width: 42, height: 42, borderRadius: 12 },
   subtitle: { color: '#C7C5EA', marginTop: 2 },
   bar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', marginTop: 16, gap: 2 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
-  stat: { flexGrow: 1, flexBasis: '22%', backgroundColor: '#2E2A66', borderRadius: 14, paddingVertical: 10, alignItems: 'center',
-    borderWidth: 2, borderColor: '#2E2A66' },
+  stat: {
+    flexGrow: 1, flexBasis: '22%', backgroundColor: '#2E2A66', borderRadius: 14, paddingVertical: 10, alignItems: 'center',
+    borderWidth: 2, borderColor: '#2E2A66'
+  },
   statOn: { borderColor: '#A5B4FC' },
   statNumber: { color: '#fff', fontSize: 22, fontWeight: '800' },
   statLabel: { color: '#C7C5EA', fontSize: 10, textAlign: 'center' },
-  input: { backgroundColor: '#fff', color: INK, borderRadius: 14, borderWidth: 1, borderColor: '#E0DEF0',
-    paddingHorizontal: 14, paddingVertical: 12, fontSize: 16 },
+  input: {
+    backgroundColor: '#fff', color: INK, borderRadius: 14, borderWidth: 1, borderColor: '#E0DEF0',
+    paddingHorizontal: 14, paddingVertical: 12, fontSize: 16
+  },
   search: { margin: 16, marginBottom: 4 },
   list: { padding: 16, paddingBottom: 110 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 18,
-    padding: 14, marginBottom: 12, elevation: 2 },
+  card: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#fff', borderRadius: 18,
+    padding: 14, marginBottom: 12, elevation: 2
+  },
   pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
   avatar: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   letter: { color: '#fff', fontSize: 22, fontWeight: '800' },
@@ -256,8 +277,10 @@ const s = StyleSheet.create({
   meta: { color: '#77759A', fontSize: 12, marginTop: 3 },
   badge: { fontSize: 12, fontWeight: '700', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, overflow: 'hidden' },
   empty: { textAlign: 'center', color: '#77759A', marginTop: 48, fontSize: 16 },
-  fab: { position: 'absolute', right: 22, bottom: 40, width: 62, height: 62, borderRadius: 22,
-    backgroundColor: '#4F46E5', alignItems: 'center', justifyContent: 'center', elevation: 8 },
+  fab: {
+    position: 'absolute', right: 22, bottom: 40, width: 62, height: 62, borderRadius: 22,
+    backgroundColor: '#4F46E5', alignItems: 'center', justifyContent: 'center', elevation: 8
+  },
   plus: { color: '#fff', fontSize: 34, lineHeight: 38 },
   formHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   formTitle: { color: '#fff', fontSize: 22, fontWeight: '800' },
@@ -282,5 +305,7 @@ const s = StyleSheet.create({
   shade: { flex: 1, backgroundColor: '#0008', justifyContent: 'center', padding: 24 },
   sheet: { backgroundColor: '#fff', borderRadius: 20, padding: 20, gap: 10 },
   option: { padding: 14, borderRadius: 12, alignItems: 'center' },
+  view: { borderWidth: 1, borderColor: '#4F46E5', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 5 },
+  viewText: { color: '#4F46E5', fontSize: 12, fontWeight: '700' },
   error: { color: '#BE123C', marginHorizontal: 16, marginTop: 8 },
 });
