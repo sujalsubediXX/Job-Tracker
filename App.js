@@ -78,7 +78,7 @@ export default function App() {
   const applied = jobs.filter((j) => j.status !== SOON);
   const upcoming = jobs.filter((j) => j.status === SOON);
   const shown = (soon ? [...upcoming].sort((x, y) => x.appliedOn.localeCompare(y.appliedOn)) : applied)
-    .filter((j) => (soon || filter === 'All' || j.status === filter) &&
+    .filter((j) => (soon || filter === 'All' || j.status === filter || (filter === 'Interviewed' && j.interviewed)) &&
       `${j.company} ${j.position}`.toLowerCase().includes(query.toLowerCase()));
   const count = (status) => applied.filter((j) => j.status === status).length;
 
@@ -114,6 +114,10 @@ export default function App() {
           <Pressable style={[s.stat, filter === 'All' && s.statOn]} onPress={() => setFilter('All')}>
             <Text style={s.statNumber}>{applied.length}</Text>
             <Text style={s.statLabel}>Total Applied</Text>
+          </Pressable>
+          <Pressable style={[s.stat, filter === 'Interviewed' && s.statOn]} onPress={() => setFilter('Interviewed')}>
+            <Text style={s.statNumber}>{applied.filter((j) => j.interviewed).length}</Text>
+            <Text style={s.statLabel}>Interviews</Text>
           </Pressable>
           {Object.keys(STATUS).map((k) => (
             <Pressable key={k} style={[s.stat, filter === k && s.statOn]}
@@ -160,6 +164,7 @@ export default function App() {
                 onPress={!soon ? () => setPicking(item) : undefined}>
                 {soon ? opens(item.appliedOn) : item.status}{!soon ? ' ▾' : ''}
               </Text>
+              {!soon && item.interviewed && item.status !== 'Interview' && <Text style={s.meta}>Interviewed</Text>}
               {item.hasImage && (
                 <Pressable style={s.view} hitSlop={8} onPress={() => setViewing(item)}>
                   <Text style={s.viewText}>Image</Text>
@@ -206,6 +211,11 @@ export default function App() {
                     value={form[key]} onChangeText={(v) => setForm({ ...form, [key]: v })} />
                 </View>
               ))}
+              {form.status !== SOON && (
+                <Pressable onPress={() => setForm({ ...form, interviewed: !form.interviewed })}>
+                  <Text style={s.label}>{form.interviewed ? '☑' : '☐'} I had an interview</Text>
+                </Pressable>
+              )}
               <Screenshot job={form} value={form.image}
                 onChange={(image) => setForm((f) => ({ ...f, image }))} />
               {!!form.link && (
