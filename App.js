@@ -315,9 +315,9 @@ export default function App() {
                   soon
                     ? s.soonBadge
                     : {
-                        color: STATUS[item.status],
-                        backgroundColor: TINT[item.status],
-                      },
+                      color: STATUS[item.status],
+                      backgroundColor: TINT[item.status],
+                    },
                 ]}
                 onPress={!soon ? () => setPicking(item) : undefined}
               >
@@ -560,14 +560,16 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  letter: { color: "#fff", fontSize: 22, fontWeight: "800" },
+  letter: {
+    color: "#fff",
+    fontSize: 22,
+    fontWeight: "800"
+  },
   company: { color: INK, fontSize: 17, fontWeight: "700" },
   position: { color: "#45436B", marginTop: 1 },
   meta: { color: "#77759A", fontSize: 12, marginTop: 3 },
   badge: {
-    maxWidth: 108,
-    textAlign: "center",
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "700",
     paddingHorizontal: 10,
     paddingVertical: 4,
