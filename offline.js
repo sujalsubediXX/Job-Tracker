@@ -20,7 +20,7 @@ export function useJobs() {
   function commit(next) {
     list.current = next;
     setJobs(next);
-    AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
+    AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => { });
   }
 
   async function sync(quiet) {
@@ -56,6 +56,7 @@ export function useJobs() {
   }
 
   async function save({ _id, image, ...data }) {
+    if (['Interview', 'Offer', 'Declined'].includes(data.status)) data = { ...data, interviewed: true };
     const old = _id && list.current.find((j) => same(j, _id));
     const _v = Date.now();
     const id = old ? old._id : `local-${_v}-${Math.random().toString(36).slice(2, 8)}`;
@@ -80,7 +81,7 @@ export function useJobs() {
   useEffect(() => {
     AsyncStorage.getItem(KEY)
       .then((v) => { if (v) { list.current = JSON.parse(v); setJobs(list.current); } })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => { ready.current = true; sync(); });
     const timer = setInterval(() => sync(true), 20000);
     const sub = AppState.addEventListener('change', (state) => state === 'active' && sync(true));
